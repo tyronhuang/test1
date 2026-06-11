@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>算式衝刺</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1c2430;
+      --muted: #617084;
+      --paper: #f7f4ee;
+      --panel: #ffffff;
+      --line: #d8dee7;
+      --blue: #2f6fda;
+      --blue-dark: #2254a7;
+      --green: #168a68;
+      --red: #c84d4d;
+      --yellow: #f0b84f;
+      --shadow: 0 16px 40px rgba(40, 53, 72, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: "Segoe UI", "Noto Sans TC", Arial, sans-serif;
+      background:
+        linear-gradient(120deg, rgba(47, 111, 218, 0.12), transparent 34%),
+        linear-gradient(290deg, rgba(22, 138, 104, 0.13), transparent 38%),
+        var(--paper);
+      display: grid;
+      place-items: center;
+      padding: 22px;
+    }
+
+    .game {
+      width: min(960px, 100%);
+      display: grid;
+      grid-template-columns: minmax(310px, 1fr) minmax(290px, 390px);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .stage,
+    .calculator {
+      background: var(--panel);
+      border: 1px solid rgba(28, 36, 48, 0.1);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .stage {
+      min-height: 560px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(47, 111, 218, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(47, 111, 218, 0.08) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: linear-gradient(to bottom, black, transparent 72%);
+      pointer-events: none;
+    }
+
+    .topbar,
+    .target-card,
+    .history,
+    .controls {
+      position: relative;
+      z-index: 1;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 4.4rem);
+      line-height: 0.96;
+      letter-spacing: 0;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(76px, 1fr));
+      gap: 8px;
+      width: min(350px, 100%);
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.86);
+      min-width: 0;
+    }
+
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .stat strong {
+      display: block;
+      margin-top: 4px;
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+
+    .target-card {
+      margin-top: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: linear-gradient(180deg, #ffffff, #f8fafc);
+      padding: 22px;
+    }
+
+    .target-label {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 8px;
+    }
+
+    .target-row {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .target {
+      font-size: clamp(4.6rem, 13vw, 8.5rem);
+      line-height: 0.85;
+      font-weight: 800;
+      color: var(--blue-dark);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .round-note {
+      width: min(220px, 45%);
+      color: var(--muted);
+      font-size: 0.96rem;
+      line-height: 1.45;
+    }
+
+    .meter {
+      height: 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+      background: #e8edf3;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--green), var(--yellow), var(--red));
+      transform-origin: left center;
+      transition: transform 0.2s linear;
+    }
+
+    .history {
+      min-height: 88px;
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .badge {
+      min-height: 52px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.78);
+      color: var(--muted);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge.good {
+      color: var(--green);
+      border-color: rgba(22, 138, 104, 0.3);
+    }
+
+    .badge.miss {
+      color: var(--red);
+      border-color: rgba(200, 77, 77, 0.28);
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.12s ease, background 0.12s ease;
+      user-select: none;
+    }
+
+    button:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    button:focus-visible {
+      outline: 3px solid rgba(47, 111, 218, 0.35);
+      outline-offset: 2px;
+    }
+
+    .primary {
+      background: var(--blue);
+      color: #fff;
+      padding: 12px 16px;
+    }
+
+    .secondary {
+      background: #e9edf3;
+      color: var(--ink);
+      padding: 12px 14px;
+    }
+
+    .message {
+      min-height: 24px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .message.win {
+      color: var(--green);
+    }
+
+    .message.lose {
+      color: var(--red);
+    }
+
+    .calculator {
+      padding: 16px;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 14px;
+      min-height: 560px;
+    }
+
+    .display {
+      min-height: 132px;
+      border-radius: 8px;
+      border: 1px solid #243043;
+      background: #182231;
+      color: #f3f8ff;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .expression {
+      min-height: 34px;
+      color: #b9c6d8;
+      font-size: clamp(1rem, 3vw, 1.25rem);
+      word-break: break-all;
+    }
+
+    .result {
+      text-align: right;
+      font-size: clamp(2.3rem, 8vw, 4.1rem);
+      line-height: 0.95;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-auto-rows: minmax(58px, 1fr);
+      gap: 8px;
+    }
+
+    .key {
+      background: #eef2f7;
+      color: var(--ink);
+      font-size: 1.3rem;
+      min-width: 0;
+    }
+
+    .key.operator {
+      background: #dce7fb;
+      color: var(--blue-dark);
+    }
+
+    .key.action {
+      background: #ffe8bd;
+      color: #7b5208;
+    }
+
+    .key.submit {
+      background: var(--green);
+      color: #fff;
+      grid-column: span 2;
+    }
+
+    .key.clear {
+      background: #f4dede;
+      color: #982f2f;
+    }
+
+    .key.zero {
+      grid-column: span 2;
+    }
+
+    .key:hover,
+    .primary:hover,
+    .secondary:hover {
+      filter: brightness(0.97);
+    }
+
+    @media (max-width: 780px) {
+      body {
+        padding: 12px;
+        align-items: start;
+      }
+
+      .game {
+        grid-template-columns: 1fr;
+      }
+
+      .stage,
+      .calculator {
+        min-height: auto;
+      }
+
+      .stage {
+        padding: 18px;
+      }
+
+      .target-row {
+        align-items: start;
+        flex-direction: column;
+      }
+
+      .round-note {
+        width: 100%;
+      }
+
+      .history {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .keys {
+        grid-auto-rows: 58px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game" aria-label="算式衝刺計算機小遊戲">
+    <section class="stage">
+      <div class="topbar">
+        <h1>算式<br>衝刺</h1>
+        <div class="stats" aria-label="遊戲狀態">
+          <div class="stat">
+            <span>分數</span>
+            <strong id="score">0</strong>
+          </div>
+          <div class="stat">
+            <span>連擊</span>
+            <strong id="streak">0</strong>
+          </div>
+          <div class="stat">
+            <span>關卡</span>
+            <strong id="level">1</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="target-card">
+        <div class="target-label">目標數字</div>
+        <div class="target-row">
+          <div class="target" id="target">24</div>
+          <p class="round-note" id="roundNote">用右邊計算機輸入一個算式，讓結果等於目標。</p>
+        </div>
+      </div>
+
+      <div class="meter" aria-label="剩餘時間">
+        <div class="meter-fill" id="meter"></div>
+      </div>
+
+      <div class="history" id="history" aria-label="最近答題紀錄">
+        <div class="badge">準備</div>
+        <div class="badge">開始</div>
+        <div class="badge">挑戰</div>
+        <div class="badge">目標</div>
+      </div>
+
+      <div class="controls">
+        <button class="primary" id="startButton" type="button">開始遊戲</button>
+        <button class="secondary" id="skipButton" type="button">換題</button>
+        <div class="message" id="message" role="status">按開始後有 45 秒挑戰高分。</div>
+      </div>
+    </section>
+
+    <section class="calculator" aria-label="計算機">
+      <div class="display">
+        <div class="expression" id="expression">0</div>
+        <div class="result" id="preview">0</div>
+      </div>
+
+      <div class="keys" id="keys">
+        <button class="key clear" type="button" data-key="clear">C</button>
+        <button class="key action" type="button" data-key="back">⌫</button>
+        <button class="key operator" type="button" data-value="(">(</button>
+        <button class="key operator" type="button" data-value=")">)</button>
+
+        <button class="key" type="button" data-value="7">7</button>
+        <button class="key" type="button" data-value="8">8</button>
+        <button class="key" type="button" data-value="9">9</button>
+        <button class="key operator" type="button" data-value="/">÷</button>
+
+        <button class="key" type="button" data-value="4">4</button>
+        <button class="key" type="button" data-value="5">5</button>
+        <button class="key" type="button" data-value="6">6</button>
+        <button class="key operator" type="button" data-value="*">×</button>
+
+        <button class="key" type="button" data-value="1">1</button>
+        <button class="key" type="button" data-value="2">2</button>
+        <button class="key" type="button" data-value="3">3</button>
+        <button class="key operator" type="button" data-value="-">−</button>
+
+        <button class="key zero" type="button" data-value="0">0</button>
+        <button class="key" type="button" data-value=".">.</button>
+        <button class="key operator" type="button" data-value="+">+</button>
+
+        <button class="key submit" type="button" data-key="submit">送出答案</button>
+        <button class="key action" type="button" data-value="**2">x²</button>
+        <button class="key action" type="button" data-value="Math.sqrt(">√</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const targetEl = document.querySelector("#target");
+    const expressionEl = document.querySelector("#expression");
+    const previewEl = document.querySelector("#preview");
+    const scoreEl = document.querySelector("#score");
+    const streakEl = document.querySelector("#streak");
+    const levelEl = document.querySelector("#level");
+    const meterEl = document.querySelector("#meter");
+    const messageEl = document.querySelector("#message");
+    const roundNoteEl = document.querySelector("#roundNote");
+    const historyEl = document.querySelector("#history");
+    const startButton = document.querySelector("#startButton");
+    const skipButton = document.querySelector("#skipButton");
+    const keys = document.querySelector("#keys");
+
+    const game = {
+      expression: "",
+      target: 24,
+      score: 0,
+      streak: 0,
+      level: 1,
+      seconds: 45,
+      maxSeconds: 45,
+      active: false,
+      timer: null,
+      history: []
+    };
+
+    const puzzles = [
+      { target: 10, hint: "熱身：兩三個按鍵就能命中。" },
+      { target: 18, hint: "試著用乘法或加法湊出答案。" },
+      { target: 24, hint: "經典目標數字，括號會很有用。" },
+      { target: 36, hint: "平方鍵可以快速拉高結果。" },
+      { target: 50, hint: "先做一個整數，再微調。" },
+      { target: 64, hint: "平方或乘法都能找到路。" },
+      { target: 81, hint: "9 的朋友們正在發光。" },
+      { target: 100, hint: "整數、平方、括號都派得上用場。" }
+    ];
+
+    function cleanExpression(value) {
+      return value
+        .replaceAll("Math.sqrt(", "√(")
+        .replaceAll("**2", "²")
+        .replaceAll("*", "×")
+        .replaceAll("/", "÷");
+    }
+
+    function calculate(value) {
+      if (!value) return 0;
+      if (!/^[0-9+\-*/().\sMathsqrt]+$/.test(value)) return NaN;
+      try {
+        const result = Function(`"use strict"; return (${value})`)();
+        return Number.isFinite(result) ? result : NaN;
+      } catch {
+        return NaN;
+      }
+    }
+
+    function updateDisplay() {
+      expressionEl.textContent = game.expression ? cleanExpression(game.expression) : "0";
+      const preview = calculate(game.expression);
+      previewEl.textContent = Number.isNaN(preview) ? "錯誤" : trimNumber(preview);
+      scoreEl.textContent = game.score;
+      streakEl.textContent = game.streak;
+      levelEl.textContent = game.level;
+      meterEl.style.transform = `scaleX(${Math.max(game.seconds, 0) / game.maxSeconds})`;
+    }
+
+    function trimNumber(value) {
+      return Number.isInteger(value) ? value : Number(value.toFixed(3));
+    }
+
+    function setMessage(text, state = "") {
+      messageEl.textContent = text;
+      messageEl.className = `message ${state}`;
+    }
+
+    function nextPuzzle() {
+      const unlocked = Math.min(puzzles.length, 3 + Math.floor(game.score / 40));
+      const puzzle = puzzles[Math.floor(Math.random() * unlocked)];
+      const wobble = Math.floor(Math.random() * (game.level + 3));
+      game.target = puzzle.target + (Math.random() > 0.65 ? wobble : 0);
+      targetEl.textContent = game.target;
+      roundNoteEl.textContent = puzzle.hint;
+      game.expression = "";
+      updateDisplay();
+    }
+
+    function pushHistory(text, good) {
+      game.history.unshift({ text, good });
+      game.history = game.history.slice(0, 4);
+      historyEl.innerHTML = "";
+      game.history.forEach((item) => {
+        const badge = document.createElement("div");
+        badge.className = `badge ${item.good ? "good" : "miss"}`;
+        badge.textContent = item.text;
+        historyEl.appendChild(badge);
+      });
+      while (historyEl.children.length < 4) {
+        const badge = document.createElement("div");
+        badge.className = "badge";
+        badge.textContent = "待答";
+        historyEl.appendChild(badge);
+      }
+    }
+
+    function submitAnswer() {
+      if (!game.active) {
+        setMessage("先按開始遊戲，再用算式命中目標。");
+        return;
+      }
+
+      const answer = calculate(game.expression);
+      if (Number.isNaN(answer)) {
+        setMessage("這個算式算不出來，修一下再送出。", "lose");
+        return;
+      }
+
+      if (Math.abs(answer - game.target) < 0.001) {
+        game.streak += 1;
+        game.score += 10 + game.streak * 2 + game.level;
+        game.level = 1 + Math.floor(game.score / 60);
+        game.seconds = Math.min(game.maxSeconds, game.seconds + 4);
+        pushHistory(`${cleanExpression(game.expression)} = ${game.target}`, true);
+        setMessage(`命中！連擊 ${game.streak}，時間 +4 秒。`, "win");
+        nextPuzzle();
+      } else {
+        game.streak = 0;
+        game.seconds = Math.max(0, game.seconds - 3);
+        pushHistory(`${trimNumber(answer)} ≠ ${game.target}`, false);
+        setMessage("差一點，扣 3 秒，換個算式再試。", "lose");
+        updateDisplay();
+      }
+    }
+
+    function startGame() {
+      clearInterval(game.timer);
+      game.score = 0;
+      game.streak = 0;
+      game.level = 1;
+      game.seconds = game.maxSeconds;
+      game.active = true;
+      game.history = [];
+      startButton.textContent = "重新開始";
+      setMessage("計時開始，做出等於目標的算式。");
+      nextPuzzle();
+      game.timer = setInterval(() => {
+        game.seconds -= 0.2;
+        if (game.seconds <= 0) {
+          endGame();
+        }
+        updateDisplay();
+      }, 200);
+    }
+
+    function endGame() {
+      clearInterval(game.timer);
+      game.active = false;
+      game.seconds = 0;
+      setMessage(`時間到！最後分數 ${game.score}。`, game.score > 0 ? "win" : "lose");
+      updateDisplay();
+    }
+
+    function appendValue(value) {
+      if (game.expression.length >= 42) return;
+      game.expression += value;
+      updateDisplay();
+    }
+
+    keys.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+
+      if (button.dataset.key === "clear") {
+        game.expression = "";
+      } else if (button.dataset.key === "back") {
+        game.expression = game.expression.slice(0, -1);
+      } else if (button.dataset.key === "submit") {
+        submitAnswer();
+        return;
+      } else {
+        appendValue(button.dataset.value);
+        return;
+      }
+
+      updateDisplay();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      const allowed = "0123456789+-*/().";
+      if (allowed.includes(event.key)) appendValue(event.key);
+      if (event.key === "Enter") submitAnswer();
+      if (event.key === "Backspace") {
+        game.expression = game.expression.slice(0, -1);
+        updateDisplay();
+      }
+      if (event.key.toLowerCase() === "c") {
+        game.expression = "";
+        updateDisplay();
+      }
+    });
+
+    startButton.addEventListener("click", startGame);
+    skipButton.addEventListener("click", () => {
+      if (game.active) {
+        game.streak = 0;
+        game.seconds = Math.max(0, game.seconds - 2);
+      }
+      setMessage(game.active ? "換題扣 2 秒。" : "已換一題，按開始後挑戰。");
+      nextPuzzle();
+    });
+
+    nextPuzzle();
+  </script>
+</body>
+</html>
